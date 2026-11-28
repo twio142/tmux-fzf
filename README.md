@@ -155,6 +155,12 @@ TMUX_FZF_OPTIONS="-m"
 TMUX_FZF_OPTIONS="-p -w 62% -h 38% -m"
 ```
 
+Each picker can override these with its own variable, named after the picker: `TMUX_FZF_SESSION_OPTIONS`, `TMUX_FZF_WINDOW_OPTIONS`, `TMUX_FZF_PANE_OPTIONS`, `TMUX_FZF_BUFFER_OPTIONS`, `TMUX_FZF_COMMAND_OPTIONS`, `TMUX_FZF_COPY_MODE_OPTIONS`, `TMUX_FZF_KEYBINDING_OPTIONS`, `TMUX_FZF_OPTION_OPTIONS`, `TMUX_FZF_PROCESS_OPTIONS` and `TMUX_FZF_MENU_OPTIONS`. When set, it replaces `TMUX_FZF_OPTIONS` for that picker, so repeat any flags you still want (such as `-m`):
+
+```tmux
+TMUX_FZF_KEYBINDING_OPTIONS="-p -w 90% -h 60% -m"
+```
+
 To list all available options of `fzf-tmux`, execute `~/.tmux/plugins/tmux-fzf/scripts/.fzf-tmux --help` in your shell.
 
 ## Preview

@@ -42,6 +42,9 @@ if [ $(compare_float $tmux_version "3.1") == ">" ]; then
 else
   [ -z "$TMUX_FZF_OPTIONS" ] && TMUX_FZF_OPTIONS="-m"
 fi
+# per-picker override, named after the sourcing script: session.sh -> $TMUX_FZF_SESSION_OPTIONS
+picker_options="TMUX_FZF_$(basename "${BASH_SOURCE[1]}" .sh | tr '[:lower:]-' '[:upper:]_')_OPTIONS"
+[ -n "${!picker_options}" ] && TMUX_FZF_OPTIONS="${!picker_options}"
 
 YELLOW=$'\033[33m'
 BOLD=$'\033[1;36m'
@@ -60,4 +63,5 @@ unset \
   fzf_version_1 \
   fzf_version_2 \
   fzf_preview_window_follow \
-  tmux_version
+  tmux_version \
+  picker_options
