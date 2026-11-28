@@ -49,6 +49,8 @@ ITALIC=$'\033[3m'
 DIM=$'\033[2m'
 OFF=$'\033[0m'
 NL=$'\n'
+# separates an item's id from the user-configurable rest of the line (U+2002 EN SPACE)
+D=$'\xe2\x80\x82'
 
 # Unset temporary variables and functions.
 unset \

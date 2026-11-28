@@ -3,26 +3,22 @@
 CURRENT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$CURRENT_DIR/.envs"
 
-current_window_origin=$(tmux display-message -p '#S:#I: #{window_name}')
-current_window=$(tmux display-message -p '#S:#I:')
-
 if [[ -z  "$TMUX_FZF_WINDOW_FILTER" ]]; then
   window_filter="-a"
 else
   window_filter="-f \"$TMUX_FZF_WINDOW_FILTER\""
 fi
 
+# the id is always printed by us, so the default stands in for tmux's own list format
 if [[ -z "$TMUX_FZF_WINDOW_FORMAT" ]]; then
-  windows=$(tmux list-windows $window_filter)
-  reload="tmux list-windows $window_filter"
-else
-  windows=$(tmux list-windows $window_filter -F "${YELLOW}#S:#I:${OFF} $TMUX_FZF_WINDOW_FORMAT #{?#{==:#S:#I,$(tmux display -p '#S:#I')}, ,}")
-  reload="tmux list-windows $window_filter -F \\\"${YELLOW}#S:#I:${OFF} \$TMUX_FZF_WINDOW_FORMAT #{?#{==:#S:#I,\\\$(tmux display -p '#S:#I')}, ,}\\\""
+  export TMUX_FZF_WINDOW_FORMAT='#{window_name}#{window_raw_flags} (#{window_panes} panes) [#{window_width}x#{window_height}] [layout #{window_layout}] #{window_id}#{?window_active, (active),}'
 fi
+windows=$(tmux list-windows $window_filter -F "${YELLOW}#S:#I${OFF}${D} $TMUX_FZF_WINDOW_FORMAT #{?#{==:#S:#I,$(tmux display -p '#S:#I')}, ,}")
+reload="tmux list-windows $window_filter -F \\\"${YELLOW}#S:#I${OFF}${D} \$TMUX_FZF_WINDOW_FORMAT #{?#{==:#S:#I,\\\$(tmux display -p '#S:#I')}, ,}\\\""
 
 OPTS="--header='${BOLD}^X${OFF} kill / ${BOLD}^R${OFF} rename / ${BOLD}^V${OFF} move / ${BOLD}^L${OFF} link' \
 --preview-label=' Windows ' --preview-label-pos bottom \
---delimiter=': ' \
+--delimiter='$D' \
 --bind=\"ctrl-x:execute(echo {+1} | tr ' ' '$NL' | xargs -I _ tmux unlink-window -k -t '_')+reload($reload)\" \
 --bind='ctrl-r:print(rename)+accept' \
 --bind='ctrl-v:print(move)+accept' \
@@ -35,7 +31,8 @@ output=$(printf "$windows" | eval "$TMUX_FZF_BIN $TMUX_FZF_OPTIONS $OPTS $TMUX_F
 { read -r action; output=$(cat); } <<< "$output"
 case "$action" in
   rename)
-    echo "$output" | sed 's/: .*//' | while read win; do
+    echo "$output" | while read -r line; do
+      win="${line%%"$D"*}"
       w=$(tmux lsp -t "$win" -F "#W" | head -n1)
       tmux command-prompt -p 'Rename win:' -I "$w" "rename-window -t '$win' -- \"%%\""
     done;;
@@ -66,7 +63,8 @@ case "$action" in
       [[ "$sess" == "new" ]] && exit
     fi
     [[ -z "$sess" ]] && exit
-    echo "$output" | sed 's/: .*//' | while read win; do
+    echo "$output" | while read -r line; do
+      win="${line%%"$D"*}"
       tmux move-window -s "$win" -t "$sess"
     done
     # drop the new session's initial window, unless nothing was moved into it
@@ -76,7 +74,8 @@ case "$action" in
   link)
     # link window to a window from another session
     tar=$(tmux display -p '#S:#I')
-    src=$(echo "$output" | head -n1 | sed 's/: .*//')
+    src=$(echo "$output" | head -n1)
+    src="${src%%"$D"*}"
     [[ "${src/:*}" == "${tar/:*}" ]] && exit
     tmux link-window -a -s "$src" -t "$tar" ;;
 esac
