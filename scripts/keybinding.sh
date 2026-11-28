@@ -3,10 +3,18 @@
 CURRENT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$CURRENT_DIR/.envs"
 
-target=$(tmux list-keys -a | eval "$TMUX_FZF_BIN $TMUX_FZF_OPTIONS")
+# table, key, command and note only: the `bind-key [-r] -T` boilerplate of the default output matches every line
+keys=$(tmux list-keys -F "#{p12:key_table}${D} ${YELLOW}#{p17:key_string}${OFF}${D} #{key_command}#{?key_note,${D} ${DIM}#{key_note}${OFF},}")
+
+target=$(printf '%s\n' "$keys" | eval "$TMUX_FZF_BIN $TMUX_FZF_OPTIONS --ansi --delimiter='$D'")
 
 [[ -z "$target" ]] && exit
-if [[ -n $(echo "$target" | grep -o "copy-mode") && -z $(echo "$target" | grep -o "prefix") ]]; then
-    tmux copy-mode
+table="${target%%"$D"*}"
+table="${table%% *}"
+cmd="${target#*"$D"}"
+cmd="${cmd#*"$D" }"
+cmd="${cmd%%"$D"*}"
+if [[ "$table" == copy-mode* ]]; then
+  tmux copy-mode
 fi
-echo "$target" | awk '{ $1=$2=$3=$4=""; print $0 }' | sed 's/^ *//' | xargs tmux
+echo "$cmd" | xargs tmux
