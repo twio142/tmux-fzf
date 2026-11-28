@@ -23,7 +23,18 @@ edit_clipboard() {
   printf "$output" | pbcopy
 }
 
-if [[ "$action" == "system" ]]; then
+# tmux's #{buffer_sample} is C-escaped (`\` shows as `\\`), so build the sample from the raw content
+list_buffers() {
+  tmux list-buffers -F '#{buffer_name}' | while read -r name; do
+    # flatten whitespace, drop control chars, and drop a UTF-8 char split by head -c
+    sample=$(tmux showb -b "$name" | head -c 300 | LC_ALL=C tr '\n\t' '  ' | LC_ALL=C tr -d '\000-\037\177' | iconv -c -f UTF-8 -t UTF-8)
+    printf '%s  %s\n' "${YELLOW}${name}${OFF}" "$sample"
+  done
+}
+
+if [[ "$action" == "list" ]]; then
+  list_buffers
+elif [[ "$action" == "system" ]]; then
   [ -x "$(command -v copyq)" ] || exit 1
   item_numbers=$(copyq count)
   index=0
@@ -64,7 +75,7 @@ elif [[ "$action" == "alfred" ]]; then
     ctrl-e) edit_clipboard "$output" ;;
   esac
 elif [[ "$action" == "buffer" ]]; then
-  reload="tmux list-buffers -F \\\"${YELLOW}#{buffer_name}${OFF}  #{buffer_sample}\\\""
+  reload="'$CURRENT_DIR/buffer.sh' list"
   TMUX_FZF_OPTIONS="$TMUX_FZF_OPTIONS \
   --preview-label=' Tmux Buffers ' --preview-label-pos bottom \
   --header='${BOLD}^X${OFF} delete / ${BOLD}^C${OFF} copy / ${BOLD}^Y${OFF} yank / ${BOLD}^E${OFF} edit' \
@@ -73,6 +84,6 @@ elif [[ "$action" == "buffer" ]]; then
   --bind='ctrl-c:execute(tmux showb -b {1} | pbcopy)' \
   --bind='ctrl-y:execute(tmux showb -b {1} | tmux loadb - \\; deleteb -b {1})+cancel' \
   --bind='ctrl-e:become(printf {1})+cancel'"
-  output=$(tmux list-buffers -F "${YELLOW}#{buffer_name}${OFF}  #{buffer_sample}" | eval "$TMUX_FZF_BIN $TMUX_FZF_OPTIONS --delimiter='  ' --preview='tmux showb -b {1}' --preview-window=wrap ")
+  output=$(list_buffers | eval "$TMUX_FZF_BIN $TMUX_FZF_OPTIONS --delimiter='  ' --preview='tmux showb -b {1}' --preview-window=wrap ")
   [[ -z "$output" ]] || edit_buffer "$output"
 fi
