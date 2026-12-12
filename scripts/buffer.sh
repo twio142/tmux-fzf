@@ -52,14 +52,14 @@ elif [[ "$action" == "alfred" ]]; then
   [[ -x "$(command -v sqlite3)" && -f "$DB_PATH" ]] || exit 1
   TMUX_FZF_OPTIONS="$TMUX_FZF_OPTIONS \
   --preview-label=' Clipboard History ' --preview-label-pos bottom \
-  --preview \"chafa -f symbols '$DB_PATH.data'/{1} 2>/dev/null || echo {2..}\" --preview-window=wrap \
+  --preview \"echo {}\" --preview-window=wrap \
   --header='${BOLD}^Y${OFF} yank / ${BOLD}^E${OFF} edit' \
   --bind='enter:print(enter)+accept' \
   --bind='ctrl-y:print(ctrl-y)+accept' \
   --bind='ctrl-e:become(echo ctrl-e; printf {2..})+cancel'"
-  QUERY="SELECT item,dataHash FROM clipboard ORDER BY ts DESC LIMIT 20"
+  QUERY="SELECT item FROM clipboard WHERE dataType = 0 ORDER BY ts DESC LIMIT 20"
   data=$(sqlite3 -json "$DB_PATH" "$QUERY")
-  output=$(echo "$data" | jq -r 'map(.dataHash + "\n" + .item) | join("\u0000")' | eval "$TMUX_FZF_BIN $TMUX_FZF_OPTIONS --read0 --delimiter '\n' --with-nth=2.. --accept-nth='{n}'")
+  output=$(echo "$data" | jq -r 'map(.item) | join("\u0000")' | eval "$TMUX_FZF_BIN $TMUX_FZF_OPTIONS --read0 --accept-nth='{n}'")
   { read -r key; output=$(cat); } <<< "$output"
   case "$key" in
     enter)
@@ -70,6 +70,33 @@ elif [[ "$action" == "alfred" ]]; then
       arr=($output)
       for i in "${arr[@]}"; do
         echo "$data" | jq -j -r --argjson i $i '.[$i].item' | tmux load-buffer -
+      done
+      ;;
+    ctrl-e) edit_clipboard "$output" ;;
+  esac
+elif [[ "$action" == "tinycast" ]]; then
+  DB_PATH="$HOME/Library/Application Support/com.abueammar.tinycast/clipboard.sqlite3"
+  [[ -x "$(command -v sqlite3)" && -f "$DB_PATH" ]] || exit 1
+  TMUX_FZF_OPTIONS="$TMUX_FZF_OPTIONS \
+  --preview-label=' Clipboard History ' --preview-label-pos bottom \
+  --preview \"echo {}\" --preview-window=wrap \
+  --header='${BOLD}^Y${OFF} yank / ${BOLD}^E${OFF} edit' \
+  --bind='enter:print(enter)+accept' \
+  --bind='ctrl-y:print(ctrl-y)+accept' \
+  --bind='ctrl-e:become(echo ctrl-e; printf {2..})+cancel'"
+  QUERY="SELECT text FROM items WHERE kind = 'text' ORDER BY created_at DESC LIMIT 20"
+  data=$(sqlite3 -json "$DB_PATH" "$QUERY")
+  output=$(echo "$data" | jq -r 'map(.text) | join("\u0000")' | eval "$TMUX_FZF_BIN $TMUX_FZF_OPTIONS --read0 --accept-nth='{n}'")
+  { read -r key; output=$(cat); } <<< "$output"
+  case "$key" in
+    enter)
+      arr=($output)
+      echo "$data" | jq -j -r '. as $d | $ARGS.positional | map(tonumber as $i | $d[$i].text) | join(" ")' --args "${arr[@]}" | tmux load-buffer -b _ - \; pasteb -d -b _
+      ;;
+    ctrl-y)
+      arr=($output)
+      for i in "${arr[@]}"; do
+        echo "$data" | jq -j -r --argjson i $i '.[$i].text' | tmux load-buffer -
       done
       ;;
     ctrl-e) edit_clipboard "$output" ;;
